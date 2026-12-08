@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       upstream_ref:
-        description: Blender source branch or commit
+        description: Blender source branch or tag
         required: true
         default: main
 
@@ -32,8 +32,15 @@ jobs:
           cd blender-source
           git lfs pull
           git submodule update --init --recursive
+          git submodule foreach --recursive 'git lfs pull'
           git rev-parse HEAD | tee ../blender-source-commit.txt
           git status --short
+
+      - name: Show Apple build environment
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          uname -m
 
       - name: Verify matching macOS host libraries
         run: |
