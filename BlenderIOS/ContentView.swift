@@ -1,5 +1,7 @@
 import SwiftUI
 import SceneKit
+import UIKit
+import Combine
 
 final class SceneEditor: ObservableObject {
     let scene = SCNScene()
@@ -114,7 +116,8 @@ final class SceneEditor: ObservableObject {
     }
 
     func duplicate() {
-        guard let node = selectedNode, let copy = node.clone() as SCNNode? else { return }
+        guard let node = selectedNode else { return }
+        let copy = node.clone()
         let id = UUID()
         copy.position.x += 1
         copy.name = "\(node.name ?? "Object") Copy"
