@@ -1,78 +1,339 @@
 import SwiftUI
+import SceneKit
+
+final class SceneEditor: ObservableObject {
+    let scene = SCNScene()
+    @Published var objects: [UUID] = []
+    @Published var selectedID: UUID?
+    @Published var status = "Ready"
+
+    private var nodes: [UUID: SCNNode] = [:]
+
+    init() {
+        scene.background.contents = UIColor(red: 0.075, green: 0.09, blue: 0.12, alpha: 1)
+        let cameraNode = SCNNode()
+        cameraNode.camera = SCNCamera()
+        cameraNode.position = SCNVector3(7, 6, 9)
+        cameraNode.look(at: SCNVector3(0, 0, 0))
+        scene.rootNode.addChildNode(cameraNode)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.intensity = 420
+        scene.rootNode.addChildNode(ambient)
+
+        let key = SCNNode()
+        key.light = SCNLight()
+        key.light?.type = .omni
+        key.light?.intensity = 900
+        key.position = SCNVector3(3, 8, 5)
+        scene.rootNode.addChildNode(key)
+
+        let floor = SCNFloor()
+        floor.reflectivity = 0
+        floor.firstMaterial?.diffuse.contents = UIColor(white: 0.13, alpha: 1)
+        let floorNode = SCNNode(geometry: floor)
+        floorNode.position.y = -1.55
+        scene.rootNode.addChildNode(floorNode)
+
+        addObject(.cube)
+    }
+
+    enum Primitive {
+        case cube
+        case sphere
+        case cylinder
+        case cone
+    }
+
+    func addObject(_ primitive: Primitive) {
+        let geometry: SCNGeometry
+        let label: String
+        switch primitive {
+        case .cube:
+            geometry = SCNBox(width: 1.6, height: 1.6, length: 1.6, chamferRadius: 0.04)
+            label = "Cube"
+        case .sphere:
+            geometry = SCNSphere(radius: 0.9)
+            label = "Sphere"
+        case .cylinder:
+            geometry = SCNCylinder(radius: 0.75, height: 1.7)
+            label = "Cylinder"
+        case .cone:
+            geometry = SCNCone(topRadius: 0, bottomRadius: 0.85, height: 1.8)
+            label = "Cone"
+        }
+        geometry.firstMaterial?.diffuse.contents = UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 1)
+        geometry.firstMaterial?.metalness.contents = 0.12
+        geometry.firstMaterial?.roughness.contents = 0.42
+        let node = SCNNode(geometry: geometry)
+        let id = UUID()
+        node.name = label
+        node.position = SCNVector3(Float(objects.count % 3) * 0.35, 0, Float(objects.count % 2) * 0.35)
+        scene.rootNode.addChildNode(node)
+        nodes[id] = node
+        objects.append(id)
+        selectedID = id
+        status = "Added \(label)"
+    }
+
+    var selectedNode: SCNNode? {
+        selectedID.flatMap { nodes[$0] }
+    }
+
+    var selectedName: String {
+        selectedNode?.name ?? "Nothing selected"
+    }
+
+    func move(_ axis: Int, _ amount: Float) {
+        guard let node = selectedNode else { return }
+        if axis == 0 { node.position.x += amount }
+        if axis == 1 { node.position.y += amount }
+        if axis == 2 { node.position.z += amount }
+        status = "Moved \(node.name ?? "object")"
+        objectWillChange.send()
+    }
+
+    func rotate(_ axis: Int, _ degrees: Float) {
+        guard let node = selectedNode else { return }
+        let radians = degrees * .pi / 180
+        if axis == 0 { node.eulerAngles.x += radians }
+        if axis == 1 { node.eulerAngles.y += radians }
+        if axis == 2 { node.eulerAngles.z += radians }
+        status = "Rotated \(node.name ?? "object")"
+        objectWillChange.send()
+    }
+
+    func scale(_ amount: Float) {
+        guard let node = selectedNode else { return }
+        node.scale = SCNVector3(node.scale.x + amount, node.scale.y + amount, node.scale.z + amount)
+        node.scale = SCNVector3(max(0.1, node.scale.x), max(0.1, node.scale.y), max(0.1, node.scale.z))
+        status = "Scaled \(node.name ?? "object")"
+        objectWillChange.send()
+    }
+
+    func duplicate() {
+        guard let node = selectedNode, let copy = node.clone() as SCNNode? else { return }
+        let id = UUID()
+        copy.position.x += 1
+        copy.name = "\(node.name ?? "Object") Copy"
+        scene.rootNode.addChildNode(copy)
+        nodes[id] = copy
+        objects.append(id)
+        selectedID = id
+        status = "Duplicated object"
+    }
+
+    func deleteSelected() {
+        guard let id = selectedID, let node = nodes.removeValue(forKey: id) else { return }
+        node.removeFromParentNode()
+        objects.removeAll { $0 == id }
+        selectedID = objects.last
+        status = "Object deleted"
+    }
+
+    func resetTransforms() {
+        guard let node = selectedNode else { return }
+        node.position = SCNVector3Zero
+        node.eulerAngles = SCNVector3Zero
+        node.scale = SCNVector3(1, 1, 1)
+        status = "Transforms reset"
+    }
+
+    func title(for id: UUID) -> String {
+        nodes[id]?.name ?? "Object"
+    }
+}
 
 struct ContentView: View {
-    @State private var selectedWorkspace = "Layout"
-
-    private let workspaces = ["Layout", "Modeling", "Sculpting", "Animation"]
+    @StateObject private var editor = SceneEditor()
+    @State private var showingAddMenu = false
+    @State private var activePanel = "Object"
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(workspaces, id: \.self) { workspace in
-                    Button {
-                        selectedWorkspace = workspace
-                    } label: {
-                        HStack {
-                            Text(workspace)
-                            Spacer()
-                            if selectedWorkspace == workspace {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.tint)
-                            }
-                        }
-                    }
-                    .foregroundStyle(.primary)
+        VStack(spacing: 0) {
+            header
+            Divider().overlay(Color.white.opacity(0.08))
+            HStack(spacing: 8) {
+                toolButton("Select", "cursorarrow", selected: activePanel == "Object") { activePanel = "Object" }
+                toolButton("Move", "move.3d", selected: activePanel == "Move") { activePanel = "Move" }
+                toolButton("Rotate", "rotate.3d", selected: activePanel == "Rotate") { activePanel = "Rotate" }
+                toolButton("Scale", "arrow.up.left.and.arrow.down.right", selected: activePanel == "Scale") { activePanel = "Scale" }
+                Spacer()
+                Menu {
+                    Button("Add Cube", systemImage: "cube") { editor.addObject(.cube) }
+                    Button("Add Sphere", systemImage: "circle") { editor.addObject(.sphere) }
+                    Button("Add Cylinder", systemImage: "cylinder") { editor.addObject(.cylinder) }
+                    Button("Add Cone", systemImage: "cone") { editor.addObject(.cone) }
+                } label: {
+                    Label("Add", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Color.orange, in: Capsule())
+                        .foregroundStyle(.black)
                 }
             }
-            .navigationTitle("Workspaces")
-        } detail: {
-            VStack(spacing: 0) {
-                HStack {
-                    Text("Blender")
-                        .font(.headline)
-                    Spacer()
-                    Text("iPad Preview")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(red: 0.10, green: 0.12, blue: 0.15))
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(uiColor: .secondarySystemBackground))
-                    VStack(spacing: 12) {
-                        Image(systemName: "cube.transparent")
-                            .font(.system(size: 48))
-                            .foregroundStyle(.secondary)
-                        Text("3D Viewport")
-                            .font(.title3.weight(.semibold))
-                        Text("The Blender engine is not connected yet.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Text("Engine integration is the next major milestone.")
-                            .font(.footnote)
-                            .foregroundStyle(.tertiary)
+            SceneView(scene: editor.scene, options: [.allowsCameraControl, .autoenablesDefaultLighting])
+                .background(Color(red: 0.075, green: 0.09, blue: 0.12))
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("USER PERSPECTIVE")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.65))
+                        Text("Drag to orbit · Pinch to zoom")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.45))
                     }
-                    .multilineTextAlignment(.center)
-                    .padding()
+                    .padding(12)
                 }
-                .padding(.horizontal)
+                .overlay(alignment: .bottomLeading) {
+                    Text(editor.status)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .padding(10)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(12)
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                HStack {
-                    Label("Tool", systemImage: "wrench.and.screwdriver")
+            inspector
+        }
+        .background(Color(red: 0.09, green: 0.105, blue: 0.13))
+        .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cube.transparent")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Blender iOS")
+                    .font(.headline)
+                Text("3D WORKSPACE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.3)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                editor.duplicate()
+            } label: {
+                Image(systemName: "plus.square.on.square")
+                    .font(.title3)
+            }
+            .disabled(editor.selectedNode == nil)
+            Button {
+                editor.deleteSelected()
+            } label: {
+                Image(systemName: "trash")
+                    .font(.title3)
+                    .foregroundStyle(.red)
+            }
+            .disabled(editor.selectedNode == nil)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color(red: 0.10, green: 0.12, blue: 0.15))
+    }
+
+    private var inspector: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("OUTLINER")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.2)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(editor.objects.count) OBJECTS")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(editor.objects, id: \.self) { id in
+                        Button {
+                            editor.selectedID = id
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "cube")
+                                Text(editor.title(for: id))
+                            }
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background(editor.selectedID == id ? Color.orange.opacity(0.22) : Color.white.opacity(0.06), in: Capsule())
+                            .overlay(Capsule().stroke(editor.selectedID == id ? Color.orange : Color.white.opacity(0.08), lineWidth: 1))
+                            .foregroundStyle(editor.selectedID == id ? .orange : .white.opacity(0.8))
+                        }
+                    }
+                }
+            }
+            Divider().overlay(Color.white.opacity(0.08))
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TRANSFORM")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(.secondary)
+                    Text(editor.selectedName)
+                        .font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                Button("Reset") { editor.resetTransforms() }
+                    .font(.caption.weight(.semibold))
+                    .disabled(editor.selectedNode == nil)
+            }
+            if activePanel == "Move" {
+                transformRow("Move", symbol: "move.3d", actions: [("X−", { editor.move(0, -0.25) }), ("X+", { editor.move(0, 0.25) }), ("Y−", { editor.move(1, -0.25) }), ("Y+", { editor.move(1, 0.25) }), ("Z−", { editor.move(2, -0.25) }), ("Z+", { editor.move(2, 0.25) })])
+            } else if activePanel == "Rotate" {
+                transformRow("Rotate", symbol: "rotate.3d", actions: [("X−", { editor.rotate(0, -15) }), ("X+", { editor.rotate(0, 15) }), ("Y−", { editor.rotate(1, -15) }), ("Y+", { editor.rotate(1, 15) }), ("Z−", { editor.rotate(2, -15) }), ("Z+", { editor.rotate(2, 15) })])
+            } else if activePanel == "Scale" {
+                transformRow("Scale", symbol: "arrow.up.left.and.arrow.down.right", actions: [("−", { editor.scale(-0.1) }), ("+", { editor.scale(0.1) })])
+            } else {
+                HStack(spacing: 8) {
+                    Label("Orbit", systemImage: "hand.draw")
                     Spacer()
-                    Label("Object", systemImage: "cube")
-                    Spacer()
-                    Label("Scene", systemImage: "square.3.layers.3d")
+                    Label("Pinch zoom", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
                 .font(.caption)
-                .padding()
-                .background(.bar)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 8)
             }
-            .navigationTitle(selectedWorkspace)
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .navigationSplitViewStyle(.balanced)
+        .padding(14)
+        .background(Color(red: 0.10, green: 0.12, blue: 0.15))
+    }
+
+    private func toolButton(_ title: String, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .medium))
+                Text(title).font(.system(size: 10, weight: .medium))
+            }
+            .foregroundStyle(selected ? .orange : .white.opacity(0.7))
+            .frame(minWidth: 55)
+            .padding(.vertical, 5)
+            .background(selected ? Color.orange.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+        }
+    }
+
+    private func transformRow(_ title: String, symbol: String, actions: [(String, () -> Void)]) -> some View {
+        HStack(spacing: 7) {
+            ForEach(actions.indices, id: \.self) { index in
+                Button(actions[index].0, action: actions[index].1)
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+                    .disabled(editor.selectedNode == nil)
+            }
+        }
     }
 }
