@@ -45,6 +45,16 @@ jobs:
           git -C lib/macos_arm64 rev-parse HEAD | tee ../blender-macos-deps-commit.txt
           git status --short
 
+      - name: Skip desktop-only dependency downloads
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("blender-source/build_files/build_environment/cmake/download.cmake")
+          lines = path.read_text().splitlines()
+          excluded = {"download_source(SPNAV)", "download_source(JEMALLOC)"}
+          path.write_text("\\n".join(line for line in lines if line.strip() not in excluded) + "\\n")
+          PY
+
       - name: Show Apple build environment
         run: |
           xcodebuild -version
