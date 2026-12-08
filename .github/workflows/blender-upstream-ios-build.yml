@@ -35,6 +35,7 @@ jobs:
           cd blender-source
           git lfs pull
           git submodule update --init --recursive
+          git submodule update --init --recursive -- lib/macos_arm64
           git submodule foreach --recursive 'git lfs pull'
           git rev-parse HEAD | tee ../blender-source-commit.txt
           git status --short
