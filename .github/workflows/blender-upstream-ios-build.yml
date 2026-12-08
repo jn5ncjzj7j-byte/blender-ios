@@ -1,0 +1,101 @@
+name: Blender Upstream iOS Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: Blender source branch or commit
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew install cmake ninja git-lfs
+          git lfs install
+
+      - name: Checkout official Blender source
+        env:
+          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+        run: |
+          git clone --filter=blob:none --depth=1 --single-branch --branch "$UPSTREAM_REF" https://projects.blender.org/blender/blender.git blender-source
+          cd blender-source
+          git lfs pull
+          git submodule update --init --recursive
+          git rev-parse HEAD | tee ../blender-source-commit.txt
+          git status --short
+
+      - name: Verify matching macOS host libraries
+        run: |
+          test -x blender-source/lib/macos_arm64/python/bin/python3.13
+          test -d blender-source/lib/macos_arm64/llvm
+          mkdir -p "$RUNNER_TEMP/build_macos/deps_arm64/Release"
+          ln -s "$GITHUB_WORKSPACE/blender-source/lib/macos_arm64/python" "$RUNNER_TEMP/build_macos/deps_arm64/Release/python"
+          ln -s "$GITHUB_WORKSPACE/blender-source/lib/macos_arm64/llvm" "$RUNNER_TEMP/build_macos/deps_arm64/Release/llvm"
+          "$RUNNER_TEMP/build_macos/deps_arm64/Release/python/bin/python3.13" --version
+
+      - name: Build iOS runtime dependencies
+        run: |
+          cmake -S blender-source/build_files/build_environment -B "$RUNNER_TEMP/build_ios_dependencies" -G Ninja \
+            -DAPPLE_TARGET_DEVICE=ios \
+            -DWITH_APPLE_CROSSPLATFORM=ON \
+            -DHARVEST_TARGET="$RUNNER_TEMP/ios-libraries" \
+            -DLIBDIR="$RUNNER_TEMP/ios-libraries" \
+            -DCMAKE_DEPS_CROSSCOMPILE_BUILDDIR="$RUNNER_TEMP/build_macos" \
+            -DCMAKE_DEPS_CROSSCOMPILE_INSTALLDIR="$GITHUB_WORKSPACE/blender-source/lib/macos_arm64" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build "$RUNNER_TEMP/build_ios_dependencies" --target apple_runtime_dependencies --parallel 4
+
+      - name: Configure native Blender iPad app
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" cmake -S blender-source -B "$RUNNER_TEMP/build_ios" -G Xcode \
+            -DWITH_APPLE_CROSSPLATFORM=ON \
+            -DAPPLE_TARGET_DEVICE=ios \
+            -DLIBDIR="$RUNNER_TEMP/ios-libraries" \
+            -DCROSSCOMPILE_TOOLDIR="$RUNNER_TEMP/build_ios/host-tools" \
+            -DCMAKE_DEPS_CROSSCOMPILE_BUILDDIR="$RUNNER_TEMP/build_macos" \
+            -DCMAKE_DEPS_CROSSCOMPILE_INSTALLDIR="$GITHUB_WORKSPACE/blender-source/lib/macos_arm64" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DWITH_INSTALL_COPYRIGHT=ON \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER=com.misg.blenderios
+
+      - name: Build native Blender engine
+        run: |
+          cmake --build "$RUNNER_TEMP/build_ios" --config Release --target blender --parallel 4
+
+      - name: Package unsigned iPad app
+        run: |
+          APP_PATH="$(find "$RUNNER_TEMP/build_ios" -type d -name Blender.app -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            find "$RUNNER_TEMP/build_ios" -maxdepth 6 -type d -name '*.app' -print
+            exit 1
+          fi
+          mkdir -p package/Payload
+          ditto "$APP_PATH" package/Payload/Blender.app
+          cd package
+          zip -qry "$GITHUB_WORKSPACE/Blender-iPad-Native-Unsigned.ipa" Payload
+          cd "$GITHUB_WORKSPACE"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" Blender-iPad-Native-App.zip
+
+      - name: Upload native Blender build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blender-iPad-Native-Build
+          path: |
+            Blender-iPad-Native-Unsigned.ipa
+            Blender-iPad-Native-App.zip
+            blender-source-commit.txt
+          if-no-files-found: error
+          retention-days: 14
