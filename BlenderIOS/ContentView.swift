@@ -292,6 +292,12 @@ struct ContentView: View {
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()
+                let didStartAccessing = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didStartAccessing {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
                 let data = try Data(contentsOf: url)
                 try editor.importProject(data)
             } catch {
