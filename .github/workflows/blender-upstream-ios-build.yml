@@ -65,6 +65,7 @@ jobs:
           cmake -S blender-source/build_files/build_environment -B "$RUNNER_TEMP/build_ios_dependencies" -G Ninja \
             -DAPPLE_TARGET_DEVICE=ios \
             -DWITH_APPLE_CROSSPLATFORM=ON \
+            -DPACKAGE_USE_UPSTREAM_SOURCES=OFF \
             -DHARVEST_TARGET="$RUNNER_TEMP/ios-libraries" \
             -DLIBDIR="$RUNNER_TEMP/ios-libraries" \
             -DCMAKE_DEPS_CROSSCOMPILE_BUILDDIR="$RUNNER_TEMP/build_macos" \
