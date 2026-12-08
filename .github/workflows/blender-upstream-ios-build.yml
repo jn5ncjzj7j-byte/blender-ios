@@ -9,7 +9,7 @@ on:
       upstream_ref:
         description: Blender source branch or tag
         required: true
-        default: main
+        default: a32d29f414569e980240b12e66bd272181bd7432
 
 permissions:
   contents: read
@@ -29,9 +29,12 @@ jobs:
 
       - name: Checkout official Blender source
         env:
-          UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'a32d29f414569e980240b12e66bd272181bd7432' }}
         run: |
-          git clone --filter=blob:none --depth=1 --single-branch --branch "$UPSTREAM_REF" https://projects.blender.org/blender/blender.git blender-source
+          git init blender-source
+          git -C blender-source remote add origin https://projects.blender.org/blender/blender.git
+          git -C blender-source fetch --depth=1 origin "$UPSTREAM_REF"
+          git -C blender-source checkout --detach FETCH_HEAD
           cd blender-source
           git lfs pull
           git submodule update --init --recursive
@@ -69,6 +72,11 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/blender-source/lib/macos_arm64/python" "$RUNNER_TEMP/build_macos/deps_arm64/Release/python"
           ln -s "$GITHUB_WORKSPACE/blender-source/lib/macos_arm64/llvm" "$RUNNER_TEMP/build_macos/deps_arm64/Release/llvm"
           "$RUNNER_TEMP/build_macos/deps_arm64/Release/python/bin/python3.13" --version
+
+      - name: Verify upstream iOS dependency target
+        run: |
+          grep -q 'add_custom_target(apple_runtime_dependencies' blender-source/build_files/build_environment/CMakeLists.txt
+          grep -q 'option(WITH_APPLE_CROSSPLATFORM' blender-source/build_files/build_environment/cmake/options.cmake
 
       - name: Build iOS runtime dependencies
         run: |
