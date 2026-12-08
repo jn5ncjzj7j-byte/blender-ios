@@ -33,7 +33,7 @@ Open `BlenderIOS.xcodeproj` in Xcode, select the `BlenderIOS` scheme, and build 
 
 The GitHub Actions workflow builds the Simulator target and an unsigned device package. The device IPA is not signed and is not directly installable; it must be re-signed with a valid Apple development identity. Workflow artifacts are available for 14 days.
 
-A separate **Blender Engine iOS Build** workflow can be started manually from the repository's Actions tab. It checks out the experimental Blender iOS source branch, fetches its required libraries, builds macOS host tools, and attempts a native iPad build. This is a large experimental build and may fail if upstream dependencies or Apple build requirements change.
+The upstream Blender source now includes native iOS/iPadOS platform work. The engine build is a separate, large C/C++ task and is not yet integrated into this app target. See [ENGINE_PORTING.md](ENGINE_PORTING.md) for the updated upstream-first plan.
 
 ## Roadmap
 
@@ -41,8 +41,8 @@ A separate **Blender Engine iOS Build** workflow can be started manually from th
 |---|---|---|
 | 1 | Native iPad app shell and CI build | In progress |
 | 2 | Functional SceneKit 3D editor prototype, including JSON project save/open | In progress |
-| 3 | Audit Blender platform dependencies and iOS restrictions; identify an existing iOS engine baseline | In progress |
-| 4 | Reproduce a native Blender iOS arm64 build using the existing platform port | Planned |
+| 3 | Audit Blender platform dependencies and iOS restrictions; use the upstream iOS platform implementation | Complete |
+| 4 | Reproduce a native Blender iOS arm64 build using upstream source and dependencies | In progress |
 | 5 | Connect Blender's engine to the app and display a real Blender scene | Planned |
 | 6 | Touch navigation, selection, and transform tools | In progress (prototype) |
 | 7 | Materials, modifiers, sculpting, animation, and import/export | Planned |
@@ -54,7 +54,7 @@ The current `.json` project format stores only this prototype editor's supported
 
 ## Native Blender engine integration
 
-A separate research note documents an existing experimental Blender iOS/iPadOS source branch, its native GHOST/Metal platform work, build requirements, and an integration plan: [ENGINE_PORTING.md](ENGINE_PORTING.md). That source has not yet been integrated or built by this repository.
+The official Blender source now contains iOS/iPadOS platform support. This repository is still a separate prototype until the upstream engine is built and integrated. See [ENGINE_PORTING.md](ENGINE_PORTING.md) for the current status and next steps.
 
 ## Blender source and licensing
 
