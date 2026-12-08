@@ -17,14 +17,24 @@ jobs:
         run: xcodebuild -version
       - name: Build iPad Simulator app
         run: xcodebuild -project BlenderIOS.xcodeproj -scheme BlenderIOS -sdk iphonesimulator -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Build iPad device app without signing
+        run: xcodebuild -project BlenderIOS.xcodeproj -scheme BlenderIOS -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DeviceDerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Package simulator app
         run: |
           cd build/DerivedData/Build/Products/Release-iphonesimulator
           ditto -c -k --sequesterRsrc --keepParent BlenderIOS.app BlenderIOS-iPad-Simulator.zip
-      - name: Upload simulator build
+      - name: Package unsigned device app
+        run: |
+          mkdir -p build/DevicePayload/Payload
+          cp -R build/DeviceDerivedData/Build/Products/Release-iphoneos/BlenderIOS.app build/DevicePayload/Payload/BlenderIOS.app
+          cd build/DevicePayload
+          zip -r ../../BlenderIOS-iPad-Device-Unsigned.ipa Payload
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: BlenderIOS-iPad-Simulator
-          path: build/DerivedData/Build/Products/Release-iphonesimulator/BlenderIOS-iPad-Simulator.zip
+          name: BlenderIOS-iPad-Builds
+          path: |
+            build/DerivedData/Build/Products/Release-iphonesimulator/BlenderIOS-iPad-Simulator.zip
+            BlenderIOS-iPad-Device-Unsigned.ipa
           if-no-files-found: error
           retention-days: 14
