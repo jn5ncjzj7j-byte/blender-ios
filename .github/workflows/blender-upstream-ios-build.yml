@@ -35,9 +35,14 @@ jobs:
           cd blender-source
           git lfs pull
           git submodule update --init --recursive
-          git submodule update --init --recursive -- lib/macos_arm64
-          git submodule foreach --recursive 'git lfs pull'
+          rm -rf lib/macos_arm64
+          git clone --depth=1 --single-branch --branch main https://projects.blender.org/blender/lib-macos_arm64.git lib/macos_arm64
+          cd lib/macos_arm64
+          git lfs pull
+          cd ../..
           git rev-parse HEAD | tee ../blender-source-commit.txt
+          printf 'macOS dependency revision: '
+          git -C lib/macos_arm64 rev-parse HEAD | tee ../blender-macos-deps-commit.txt
           git status --short
 
       - name: Show Apple build environment
