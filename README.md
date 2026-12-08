@@ -31,7 +31,9 @@ An iPad-first effort to bring Blender to iOS using Blender's open-source codebas
 
 Open `BlenderIOS.xcodeproj` in Xcode, select the `BlenderIOS` scheme, and build for an iPad simulator or a connected iPad.
 
-The GitHub Actions workflow builds the Simulator target and an unsigned device package. The device IPA is not signed and is not directly installable; it must be re-signed with a valid Apple development identity (for example, through a compatible sideloading workflow). Workflow artifacts are available for 14 days.
+The GitHub Actions workflow builds the Simulator target and an unsigned device package. The device IPA is not signed and is not directly installable; it must be re-signed with a valid Apple development identity. Workflow artifacts are available for 14 days.
+
+A separate **Blender Engine iOS Build** workflow can be started manually from the repository's Actions tab. It checks out the experimental Blender iOS source branch, fetches its required libraries, builds macOS host tools, and attempts a native iPad build. This is a large experimental build and may fail if upstream dependencies or Apple build requirements change.
 
 ## Roadmap
 
