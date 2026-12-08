@@ -4,7 +4,7 @@ An iPad-first effort to bring Blender to iOS using Blender's open-source codebas
 
 > **Unofficial project notice:** This is an independent, community-made attempt to bring Blender to iOS. It is **not an official Blender project, product, or iOS port**, and it is not endorsed by or affiliated with the Blender Foundation or the Blender developers. Blender and its logo remain the property of their respective rights holders.
 
-> **Status: early development.** The current app is a native SwiftUI shell. It does not yet contain or run Blender's 3D engine.
+> **Status: early development.** The app now contains a working SceneKit-based 3D editing prototype. It is not yet running Blender's own engine or supporting Blender project files.
 
 ## Project goals
 
@@ -18,7 +18,11 @@ An iPad-first effort to bring Blender to iOS using Blender's open-source codebas
 ## Current implementation
 
 - SwiftUI iPad app target.
-- Initial workspace layout with a viewport area and tool panels.
+- Interactive 3D viewport with orbit and zoom controls.
+- Add cube, sphere, cylinder, and cone primitives.
+- Object outliner with selection, duplication, and deletion.
+- Basic move, rotate, scale, and reset controls.
+- SceneKit-based rendering with lighting and a ground plane.
 - GitHub Actions workflow that builds the iOS Simulator target.
 
 ## Build
@@ -32,12 +36,13 @@ The GitHub Actions workflow runs the same simulator build on pushes and pull req
 | Stage | Work | Status |
 |---|---|---|
 | 1 | Native iPad app shell and CI build | In progress |
-| 2 | Audit Blender platform dependencies and iOS restrictions | Planned |
-| 3 | Compile a minimal subset of Blender's core for iOS | Planned |
-| 4 | Connect the engine to the app and display a real 3D scene | Planned |
-| 5 | Touch navigation, selection, and transform tools | Planned |
-| 6 | Materials, modifiers, sculpting, animation, and import/export | Planned |
-| 7 | Performance, memory, and device compatibility testing | Planned |
+| 2 | Functional SceneKit 3D editor prototype | In progress |
+| 3 | Audit Blender platform dependencies and iOS restrictions | Planned |
+| 4 | Compile a minimal subset of Blender's core for iOS | Planned |
+| 5 | Connect Blender's engine to the app and display a real Blender scene | Planned |
+| 6 | Touch navigation, selection, and transform tools | In progress (prototype) |
+| 7 | Materials, modifiers, sculpting, animation, and import/export | Planned |
+| 8 | Performance, memory, and device compatibility testing | Planned |
 
 ## Blender source and licensing
 
