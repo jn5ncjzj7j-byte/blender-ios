@@ -39,8 +39,8 @@ The GitHub Actions workflow builds the Simulator target and an unsigned device p
 |---|---|---|
 | 1 | Native iPad app shell and CI build | In progress |
 | 2 | Functional SceneKit 3D editor prototype, including JSON project save/open | In progress |
-| 3 | Audit Blender platform dependencies and iOS restrictions | Planned |
-| 4 | Compile a minimal subset of Blender's core for iOS | Planned |
+| 3 | Audit Blender platform dependencies and iOS restrictions; identify an existing iOS engine baseline | In progress |
+| 4 | Reproduce a native Blender iOS arm64 build using the existing platform port | Planned |
 | 5 | Connect Blender's engine to the app and display a real Blender scene | Planned |
 | 6 | Touch navigation, selection, and transform tools | In progress (prototype) |
 | 7 | Materials, modifiers, sculpting, animation, and import/export | Planned |
@@ -49,6 +49,10 @@ The GitHub Actions workflow builds the Simulator target and an unsigned device p
 ## Project file compatibility
 
 The current `.json` project format stores only this prototype editor's supported primitive objects and transforms. It cannot open or save Blender `.blend` files. Real `.blend` compatibility depends on integrating Blender's actual file-format and runtime code.
+
+## Native Blender engine integration
+
+A separate research note documents an existing experimental Blender iOS/iPadOS source branch, its native GHOST/Metal platform work, build requirements, and an integration plan: [ENGINE_PORTING.md](ENGINE_PORTING.md). That source has not yet been integrated or built by this repository.
 
 ## Blender source and licensing
 
