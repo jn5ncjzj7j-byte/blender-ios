@@ -2,6 +2,8 @@
 
 An iPad-first effort to bring Blender to iOS using Blender's open-source codebase and a native iPad interface.
 
+> **Unofficial project notice:** This is an independent, community-made attempt to bring Blender to iOS. It is **not an official Blender project, product, or iOS port**, and it is not endorsed by or affiliated with the Blender Foundation or the Blender developers. Blender and its logo remain the property of their respective rights holders.
+
 > **Status: early development.** The current app is a native SwiftUI shell. It does not yet contain or run Blender's 3D engine.
 
 ## Project goals
