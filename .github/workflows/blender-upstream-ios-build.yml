@@ -52,7 +52,7 @@ jobs:
           path = Path("blender-source/build_files/build_environment/cmake/download.cmake")
           lines = path.read_text().splitlines()
           excluded = {"download_source(SPNAV)", "download_source(JEMALLOC)"}
-          path.write_text("\\n".join(line for line in lines if line.strip() not in excluded) + "\\n")
+          path.write_text("\n".join(line for line in lines if line.strip() not in excluded) + "\n")
           PY
 
       - name: Show Apple build environment
