@@ -4,7 +4,7 @@ An iPad-first effort to bring Blender to iOS using Blender's open-source codebas
 
 > **Unofficial project notice:** This is an independent, community-made attempt to bring Blender to iOS. It is **not an official Blender project, product, or iOS port**, and it is not endorsed by or affiliated with the Blender Foundation or the Blender developers. Blender and its logo remain the property of their respective rights holders.
 
-> **Status: early development.** The app now contains a working SceneKit-based 3D editing prototype. It is not yet running Blender's own engine or supporting Blender project files.
+> **Status: early development.** The app contains a working SceneKit-based 3D editing prototype with JSON scene save/open. It is not yet running Blender's own engine and its JSON projects are not `.blend` files.
 
 ## Project goals
 
@@ -23,26 +23,32 @@ An iPad-first effort to bring Blender to iOS using Blender's open-source codebas
 - Object outliner with selection, duplication, and deletion.
 - Basic move, rotate, scale, and reset controls.
 - SceneKit-based rendering with lighting and a ground plane.
+- Save and reopen the prototype scene as a JSON project, including primitive types and object transforms.
+- CI packages both an iPad Simulator app and an unsigned iPad device IPA for testing/re-signing.
 - GitHub Actions workflow that builds the iOS Simulator target.
 
 ## Build
 
-Open `BlenderIOS.xcodeproj` in Xcode, select the `BlenderIOS` scheme, and build for an iPad simulator.
+Open `BlenderIOS.xcodeproj` in Xcode, select the `BlenderIOS` scheme, and build for an iPad simulator or a connected iPad.
 
-The GitHub Actions workflow runs the same simulator build on pushes and pull requests.
+The GitHub Actions workflow builds the Simulator target and an unsigned device package. The device IPA is not signed and is not directly installable; it must be re-signed with a valid Apple development identity (for example, through a compatible sideloading workflow). Workflow artifacts are available for 14 days.
 
 ## Roadmap
 
 | Stage | Work | Status |
 |---|---|---|
 | 1 | Native iPad app shell and CI build | In progress |
-| 2 | Functional SceneKit 3D editor prototype | In progress |
+| 2 | Functional SceneKit 3D editor prototype, including JSON project save/open | In progress |
 | 3 | Audit Blender platform dependencies and iOS restrictions | Planned |
 | 4 | Compile a minimal subset of Blender's core for iOS | Planned |
 | 5 | Connect Blender's engine to the app and display a real Blender scene | Planned |
 | 6 | Touch navigation, selection, and transform tools | In progress (prototype) |
 | 7 | Materials, modifiers, sculpting, animation, and import/export | Planned |
 | 8 | Performance, memory, and device compatibility testing | Planned |
+
+## Project file compatibility
+
+The current `.json` project format stores only this prototype editor's supported primitive objects and transforms. It cannot open or save Blender `.blend` files. Real `.blend` compatibility depends on integrating Blender's actual file-format and runtime code.
 
 ## Blender source and licensing
 
