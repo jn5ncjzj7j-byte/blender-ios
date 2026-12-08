@@ -2,6 +2,37 @@ import SwiftUI
 import SceneKit
 import UIKit
 import Combine
+import UniformTypeIdentifiers
+
+struct SceneObjectRecord: Codable {
+    var id: UUID
+    var name: String
+    var primitive: String
+    var px: Float
+    var py: Float
+    var pz: Float
+    var rx: Float
+    var ry: Float
+    var rz: Float
+    var sx: Float
+    var sy: Float
+    var sz: Float
+}
+
+struct SceneProjectDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+
+    init(data: Data = Data()) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
 
 final class SceneEditor: ObservableObject {
     let scene = SCNScene()
@@ -10,6 +41,7 @@ final class SceneEditor: ObservableObject {
     @Published var status = "Ready"
 
     private var nodes: [UUID: SCNNode] = [:]
+    private var kinds: [UUID: Primitive] = [:]
 
     init() {
         scene.background.contents = UIColor(red: 0.075, green: 0.09, blue: 0.12, alpha: 1)
@@ -42,7 +74,7 @@ final class SceneEditor: ObservableObject {
         addObject(.cube)
     }
 
-    enum Primitive {
+    enum Primitive: String {
         case cube
         case sphere
         case cylinder
@@ -75,6 +107,7 @@ final class SceneEditor: ObservableObject {
         node.position = SCNVector3(Float(objects.count % 3) * 0.35, 0, Float(objects.count % 2) * 0.35)
         scene.rootNode.addChildNode(node)
         nodes[id] = node
+        kinds[id] = primitive
         objects.append(id)
         selectedID = id
         status = "Added \(label)"
@@ -123,6 +156,7 @@ final class SceneEditor: ObservableObject {
         copy.name = "\(node.name ?? "Object") Copy"
         scene.rootNode.addChildNode(copy)
         nodes[id] = copy
+        kinds[id] = kinds[selectedID ?? id] ?? .cube
         objects.append(id)
         selectedID = id
         status = "Duplicated object"
@@ -130,6 +164,7 @@ final class SceneEditor: ObservableObject {
 
     func deleteSelected() {
         guard let id = selectedID, let node = nodes.removeValue(forKey: id) else { return }
+        kinds.removeValue(forKey: id)
         node.removeFromParentNode()
         objects.removeAll { $0 == id }
         selectedID = objects.last
@@ -147,12 +182,57 @@ final class SceneEditor: ObservableObject {
     func title(for id: UUID) -> String {
         nodes[id]?.name ?? "Object"
     }
+
+    func exportProject() -> Data {
+        let records = objects.compactMap { id -> SceneObjectRecord? in
+            guard let node = nodes[id] else { return nil }
+            return SceneObjectRecord(id: id, name: node.name ?? "Object", primitive: kinds[id]?.rawValue ?? "cube", px: node.position.x, py: node.position.y, pz: node.position.z, rx: node.eulerAngles.x, ry: node.eulerAngles.y, rz: node.eulerAngles.z, sx: node.scale.x, sy: node.scale.y, sz: node.scale.z)
+        }
+        return (try? JSONEncoder().encode(records)) ?? Data("[]".utf8)
+    }
+
+    func importProject(_ data: Data) throws {
+        let records = try JSONDecoder().decode([SceneObjectRecord].self, from: data)
+        for node in nodes.values { node.removeFromParentNode() }
+        nodes.removeAll()
+        kinds.removeAll()
+        objects.removeAll()
+        selectedID = nil
+        for record in records {
+            let primitive = Primitive(rawValue: record.primitive) ?? .cube
+            let geometry: SCNGeometry
+            switch primitive {
+            case .cube: geometry = SCNBox(width: 1.6, height: 1.6, length: 1.6, chamferRadius: 0.04)
+            case .sphere: geometry = SCNSphere(radius: 0.9)
+            case .cylinder: geometry = SCNCylinder(radius: 0.75, height: 1.7)
+            case .cone: geometry = SCNCone(topRadius: 0, bottomRadius: 0.85, height: 1.8)
+            }
+            geometry.firstMaterial?.diffuse.contents = UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 1)
+            geometry.firstMaterial?.metalness.contents = 0.12
+            geometry.firstMaterial?.roughness.contents = 0.42
+            let node = SCNNode(geometry: geometry)
+            node.name = record.name
+            node.position = SCNVector3(record.px, record.py, record.pz)
+            node.eulerAngles = SCNVector3(record.rx, record.ry, record.rz)
+            node.scale = SCNVector3(record.sx, record.sy, record.sz)
+            scene.rootNode.addChildNode(node)
+            nodes[record.id] = node
+            kinds[record.id] = primitive
+            objects.append(record.id)
+        }
+        selectedID = objects.first
+        status = "Opened project - \(objects.count) objects"
+        objectWillChange.send()
+    }
 }
 
 struct ContentView: View {
     @StateObject private var editor = SceneEditor()
     @State private var showingAddMenu = false
     @State private var activePanel = "Object"
+    @State private var showingImporter = false
+    @State private var showingExporter = false
+    @State private var projectDocument = SceneProjectDocument()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -209,6 +289,21 @@ struct ContentView: View {
         }
         .background(Color(red: 0.09, green: 0.105, blue: 0.13))
         .preferredColorScheme(.dark)
+        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let data = try Data(contentsOf: url)
+                try editor.importProject(data)
+            } catch {
+                editor.status = "Open failed: \(error.localizedDescription)"
+            }
+        }
+        .fileExporter(isPresented: $showingExporter, document: projectDocument, contentType: .json, defaultFilename: "Untitled-Scene") { result in
+            switch result {
+            case .success: editor.status = "Project saved"
+            case .failure(let error): editor.status = "Save failed: \(error.localizedDescription)"
+            }
+        }
     }
 
     private var header: some View {
@@ -225,6 +320,16 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Menu {
+                Button("Open Project", systemImage: "folder") { showingImporter = true }
+                Button("Save Project", systemImage: "square.and.arrow.down") {
+                    projectDocument = SceneProjectDocument(data: editor.exportProject())
+                    showingExporter = true
+                }
+            } label: {
+                Image(systemName: "folder")
+                    .font(.title3)
+            }
             Button {
                 editor.duplicate()
             } label: {
