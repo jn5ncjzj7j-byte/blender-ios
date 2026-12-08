@@ -113,5 +113,6 @@ jobs:
             Blender-iPad-Native-Unsigned.ipa
             Blender-iPad-Native-App.zip
             blender-source-commit.txt
+            blender-macos-deps-commit.txt
           if-no-files-found: error
           retention-days: 14
