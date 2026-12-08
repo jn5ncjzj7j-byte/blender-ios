@@ -24,7 +24,7 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install cmake ninja git-lfs
+          brew install cmake ninja git-lfs autoconf automake bison dos2unix flex libtool meson pkg-config yasm
           git lfs install
 
       - name: Checkout official Blender source
