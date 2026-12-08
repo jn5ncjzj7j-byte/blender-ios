@@ -1,6 +1,9 @@
 name: Blender Upstream iOS Build
 
 on:
+  push:
+    paths:
+      - .github/workflows/blender-upstream-ios-build.yml
   workflow_dispatch:
     inputs:
       upstream_ref:
